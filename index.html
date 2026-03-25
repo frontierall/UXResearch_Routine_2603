@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Research Routine Tracker</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+      background: #f1f5f9;
+      color: #1e293b;
+      min-height: 100vh;
+    }
+
+    .app {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 16px 16px 40px;
+      min-height: 100vh;
+      background: #fff;
+    }
+
+    /* ── Header ── */
+    .header {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+
+    .select-wrap {
+      flex: 1;
+      position: relative;
+    }
+
+    .select-wrap::after {
+      content: '';
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 0; height: 0;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 5px solid #94a3b8;
+      pointer-events: none;
+    }
+
+    select {
+      width: 100%;
+      padding: 10px 36px 10px 12px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 15px;
+      color: #1e293b;
+      background: #fff;
+      appearance: none;
+      cursor: pointer;
+    }
+
+    select:focus { outline: none; border-color: #2563eb; }
+
+    /* ── Buttons ── */
+    .btn {
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-primary:active { background: #1d4ed8; }
+    .btn-ghost { background: #f1f5f9; color: #475569; }
+    .btn-ghost:active { background: #e2e8f0; }
+    .btn-edit-active { background: #eff6ff; color: #2563eb; }
+    .btn-edit-active:active { background: #dbeafe; }
+
+    /* ── Meta row ── */
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .date-text { font-size: 13px; color: #94a3b8; }
+
+    .streak {
+      font-size: 14px;
+      font-weight: 600;
+      color: #ea580c;
+    }
+
+    /* ── Checklist header ── */
+    .list-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .list-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .btn-edit {
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 6px;
+      background: #fff;
+      color: #94a3b8;
+      cursor: pointer;
+    }
+
+    .btn-edit.is-active {
+      border-color: #2563eb;
+      color: #2563eb;
+      background: #eff6ff;
+    }
+
+    /* ── Checklist ── */
+    .checklist {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    /* Tap target: entire row is clickable */
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 12px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 8px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .check-item:active { background: #f8fafc; }
+
+    .check-item.is-checked {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+    }
+
+    .check-item input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: #2563eb;
+      flex-shrink: 0;
+      pointer-events: none;
+    }
+
+    .check-item label {
+      flex: 1;
+      font-size: 15px;
+      pointer-events: none;
+    }
+
+    .check-item.is-checked label {
+      text-decoration: line-through;
+      color: #94a3b8;
+    }
+
+    /* Delete button — hidden by default, shown in edit mode */
+    .item-del {
+      display: none;
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #fca5a5;
+      font-size: 20px;
+      padding: 0 2px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .item-del:active { color: #ef4444; }
+
+    .checklist.edit-mode .item-del { display: block; }
+
+    /* ── Completion banner ── */
+    .completion-banner {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 14px;
+      background: #f0fdf4;
+      border: 1.5px solid #bbf7d0;
+      border-radius: 8px;
+      color: #15803d;
+      font-size: 14px;
+      font-weight: 500;
+      margin-bottom: 12px;
+    }
+
+    /* ── Add form ── */
+    .add-form {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      padding: 10px 12px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 14px;
+      color: #1e293b;
+      background: #fff;
+    }
+
+    input[type="text"]:focus { outline: none; border-color: #2563eb; }
+    input[type="text"]::placeholder { color: #cbd5e1; }
+
+    /* ── Progress ── */
+    .progress-section { margin-bottom: 24px; }
+
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: #64748b;
+      margin-bottom: 8px;
+    }
+
+    .progress-track {
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: #2563eb;
+      border-radius: 99px;
+    }
+
+    .progress-fill.complete { background: #16a34a; }
+
+    /* ── Divider ── */
+    .divider {
+      border: none;
+      border-top: 1px solid #f1f5f9;
+      margin: 0 0 16px;
+    }
+
+    /* ── Empty & no-routine states ── */
+    .empty-state {
+      text-align: center;
+      padding: 64px 20px;
+      color: #94a3b8;
+      line-height: 2;
+      font-size: 15px;
+    }
+
+    .no-routines {
+      text-align: center;
+      padding: 28px 0;
+      color: #cbd5e1;
+      font-size: 14px;
+    }
+
+    /* ── Danger zone ── */
+    .danger-zone {
+      border-top: 1px solid #f1f5f9;
+      padding-top: 16px;
+      margin-top: 8px;
+    }
+
+    .btn-delete-project {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 13px;
+      color: #cbd5e1;
+      padding: 4px 0;
+    }
+
+    .btn-delete-project:hover { color: #ef4444; }
+
+    /* ── Modal ── */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 200;
+    }
+
+    .modal-bg.hidden { display: none; }
+
+    .modal {
+      background: #fff;
+      border-radius: 14px;
+      padding: 22px;
+      width: 100%;
+      max-width: 340px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+    }
+
+    .modal h3 {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+
+    .modal input { width: 100%; }
+
+    .modal-footer {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .modal-footer .btn { flex: 1; text-align: center; }
+
+    /* ── App label ── */
+    .app-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #cbd5e1;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .empty-state-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #64748b;
+      margin-bottom: 8px;
+    }
+
+    .empty-state-desc {
+      font-size: 14px;
+      color: #94a3b8;
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="app-label">Research Routine Tracker</div>
+  <div class="header">
+    <div class="select-wrap">
+      <select id="projectSel" onchange="onSelectProject()"></select>
+    </div>
+    <button class="btn btn-primary" onclick="showModal()">+ 프로젝트</button>
+  </div>
+
+  <div id="content"></div>
+</div>
+
+<div class="modal-bg hidden" id="modalBg">
+  <div class="modal">
+    <h3>새 프로젝트</h3>
+    <input type="text" id="projNameInput" placeholder="프로젝트 이름을 입력하세요"
+           onkeydown="if(event.key==='Enter')createProject()">
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="hideModal()">취소</button>
+      <button class="btn btn-primary" onclick="createProject()">만들기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORE = 'rrt_v1';
+  let editMode = false;
+
+  function load() {
+    try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch(e) { return {}; }
+  }
+
+  function save() {
+    localStorage.setItem(STORE, JSON.stringify(S));
+  }
+
+  function today() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  }
+
+  function prevDay(dateStr) {
+    const [y,m,d] = dateStr.split('-').map(Number);
+    const dt = new Date(y, m-1, d);
+    dt.setDate(dt.getDate() - 1);
+    return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+  }
+
+  function formatDateKo(dateStr) {
+    const [y,m,d] = dateStr.split('-').map(Number);
+    return new Date(y, m-1, d).toLocaleDateString('ko-KR', {
+      year: 'numeric', month: 'long', day: 'numeric', weekday: 'short'
+    });
+  }
+
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+  }
+
+  function esc(s) {
+    return String(s)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  const raw = load();
+  const S = {
+    projects: raw.projects || [],
+    checks:   raw.checks   || {},
+    streaks:  raw.streaks  || {},
+    active:   raw.active   || null
+  };
+
+  function activeProject() {
+    return S.projects.find(p => p.id === S.active) || null;
+  }
+
+  function todayChecks(pid) {
+    return S.checks[pid]?.[today()] || [];
+  }
+
+  function streakOf(pid) {
+    return S.streaks[pid] || { count: 0, last: null };
+  }
+
+  function displayStreak(pid) {
+    const sk = streakOf(pid);
+    if (!sk.last || sk.count === 0) return 0;
+    const td = today();
+    if (sk.last === td || sk.last === prevDay(td)) return sk.count;
+    return 0;
+  }
+
+  function updateStreak(pid) {
+    const td = today();
+    const checks = todayChecks(pid);
+    if (checks.length === 0) return;
+    const sk = streakOf(pid);
+    if (sk.last === td) return;
+    sk.count = sk.last === prevDay(td) ? (sk.count || 0) + 1 : 1;
+    sk.last = td;
+    S.streaks[pid] = sk;
+    save();
+  }
+
+  function renderSelector() {
+    const sel = document.getElementById('projectSel');
+    if (S.projects.length === 0) {
+      sel.innerHTML = '<option value="">프로젝트 없음</option>';
+    } else {
+      sel.innerHTML = S.projects.map(p =>
+        `<option value="${p.id}"${p.id === S.active ? ' selected' : ''}>${esc(p.name)}</option>`
+      ).join('');
+    }
+  }
+
+  function renderContent() {
+    const p = activeProject();
+    const el = document.getElementById('content');
+
+    if (!p) {
+      el.innerHTML = `<div class="empty-state">
+        <div class="empty-state-title">Research Routine Tracker</div>
+        <div class="empty-state-desc">프로젝트별 리서치 루틴을 설정하고<br>매일 체크하며 진행 상황을 관리하세요.</div>
+        <button class="btn btn-primary" onclick="showModal()">첫 프로젝트 만들기</button>
+      </div>`;
+      return;
+    }
+
+    const td = today();
+    const checked = todayChecks(p.id);
+    const routines = p.routines || [];
+    const total = routines.length;
+    const done = checked.filter(id => routines.some(r => r.id === id)).length;
+    const pct = total === 0 ? 0 : Math.round(done / total * 100);
+    const sk = displayStreak(p.id);
+    const isComplete = total > 0 && pct === 100;
+
+    const completionHtml = isComplete
+      ? `<div class="completion-banner"><span>✓</span><span>오늘 루틴을 모두 완료했습니다!</span></div>`
+      : '';
+
+    const listHtml = total === 0
+      ? '<div class="no-routines">아래에 루틴 항목을 추가해보세요</div>'
+      : `<ul class="checklist${editMode ? ' edit-mode' : ''}">
+          ${routines.map(r => {
+            const isChk = checked.includes(r.id);
+            return `<li class="check-item${isChk ? ' is-checked' : ''}"
+                        onclick="toggleCheck('${p.id}','${r.id}')">
+              <input type="checkbox"${isChk ? ' checked' : ''} tabindex="-1">
+              <label>${esc(r.text)}</label>
+              <button class="item-del"
+                      onclick="event.stopPropagation();deleteRoutine('${p.id}','${r.id}')"
+                      title="삭제">×</button>
+            </li>`;
+          }).join('')}
+        </ul>`;
+
+    el.innerHTML = `
+      <div class="meta">
+        <span class="date-text">${formatDateKo(td)}</span>
+        <span class="streak">${sk > 0 ? `🔥 ${sk}일째` : `🔥 0일째`}</span>
+      </div>
+      <hr class="divider">
+
+      <div class="list-header">
+        <span class="list-label">루틴</span>
+        ${total > 0
+          ? `<button class="btn-edit${editMode ? ' is-active' : ''}"
+                     onclick="toggleEditMode()">${editMode ? '완료' : '편집'}</button>`
+          : ''}
+      </div>
+
+      ${completionHtml}
+      ${listHtml}
+
+      <div class="add-form">
+        <input type="text" id="routineInput" placeholder="새 루틴 항목 입력"
+               onkeydown="if(event.key==='Enter')addRoutine()">
+        <button class="btn btn-primary" onclick="addRoutine()">추가</button>
+      </div>
+
+      <hr class="divider">
+
+      <div class="progress-section">
+        <div class="progress-header">
+          <span>오늘 달성률</span>
+          <span><strong>${pct}%</strong> (${done}/${total})</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill${isComplete ? ' complete' : ''}" style="width:${pct}%"></div>
+        </div>
+      </div>
+
+      <div class="danger-zone">
+        <button class="btn-delete-project" onclick="deleteProject()">프로젝트 삭제</button>
+      </div>
+    `;
+  }
+
+  function render() {
+    renderSelector();
+    renderContent();
+  }
+
+  function toggleEditMode() {
+    editMode = !editMode;
+    renderContent();
+  }
+
+  function onSelectProject() {
+    S.active = document.getElementById('projectSel').value || null;
+    editMode = false;
+    save();
+    renderContent();
+  }
+
+  function showModal() {
+    document.getElementById('modalBg').classList.remove('hidden');
+    setTimeout(() => document.getElementById('projNameInput').focus(), 30);
+  }
+
+  function hideModal() {
+    document.getElementById('modalBg').classList.add('hidden');
+    document.getElementById('projNameInput').value = '';
+  }
+
+  function createProject() {
+    const name = document.getElementById('projNameInput').value.trim();
+    if (!name) return;
+    const p = { id: uid(), name, routines: [] };
+    S.projects.push(p);
+    S.active = p.id;
+    editMode = false;
+    save();
+    hideModal();
+    render();
+  }
+
+  function deleteProject() {
+    const p = activeProject();
+    if (!p) return;
+    if (!confirm(`"${p.name}" 프로젝트를 삭제할까요?\n모든 데이터가 삭제됩니다.`)) return;
+    S.projects = S.projects.filter(x => x.id !== p.id);
+    delete S.checks[p.id];
+    delete S.streaks[p.id];
+    S.active = S.projects[0]?.id || null;
+    editMode = false;
+    save();
+    render();
+  }
+
+  function addRoutine() {
+    const input = document.getElementById('routineInput');
+    if (!input) return;
+    const text = input.value.trim();
+    if (!text) return;
+    const p = activeProject();
+    if (!p) return;
+    p.routines = p.routines || [];
+    p.routines.push({ id: uid(), text });
+    save();
+    input.value = '';
+    renderContent();
+    document.getElementById('routineInput')?.focus();
+  }
+
+  function deleteRoutine(pid, rid) {
+    const p = S.projects.find(x => x.id === pid);
+    if (!p) return;
+    p.routines = (p.routines || []).filter(r => r.id !== rid);
+    const td = today();
+    if (S.checks[pid]?.[td]) {
+      S.checks[pid][td] = S.checks[pid][td].filter(id => id !== rid);
+    }
+    if ((p.routines || []).length === 0) editMode = false;
+    save();
+    renderContent();
+  }
+
+  function toggleCheck(pid, rid) {
+    if (editMode) return;
+    const td = today();
+    S.checks[pid] = S.checks[pid] || {};
+    S.checks[pid][td] = S.checks[pid][td] || [];
+    const arr = S.checks[pid][td];
+    const idx = arr.indexOf(rid);
+    if (idx >= 0) arr.splice(idx, 1); else arr.push(rid);
+    save();
+    updateStreak(pid);
+    renderContent();
+  }
+
+  document.getElementById('modalBg').addEventListener('click', function(e) {
+    if (e.target === this) hideModal();
+  });
+
+  render();
+</script>
+</body>
+</html>
